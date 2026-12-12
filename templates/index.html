@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Management</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; margin: 0; }
+    body { background: #0f172a; color: #e2e8f0; padding: 28px; max-width: 900px; margin: auto; }
+    h1 { margin-bottom: 4px; }
+    .sub { color: #94a3b8; margin-bottom: 22px; }
+    .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 22px; }
+    .card { background: #1e293b; border-radius: 12px; padding: 16px; }
+    .card small { color: #94a3b8; }
+    .card b { display: block; font-size: 22px; margin-top: 6px; }
+    .ok { color: #22c55e; } .down { color: #ef4444; }
+    form { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+    input { flex: 1; min-width: 160px; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: inherit; }
+    button { padding: 10px 18px; border: 0; border-radius: 8px; background: #3b82f6; color: white; cursor: pointer; }
+    button.del { background: #ef4444; padding: 6px 12px; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 12px; overflow: hidden; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 500; }
+    .empty { text-align: center; color: #64748b; padding: 20px; }
+  </style>
+</head>
+<body>
+  <h1>🎓 Student Management</h1>
+  <p class="sub">Flask · Docker · GitHub Actions · Live monitoring</p>
+
+  <div class="stats">
+    <div class="card"><small>Status</small><b id="status">...</b></div>
+    <div class="card"><small>Uptime</small><b id="uptime">...</b></div>
+    <div class="card"><small>Total students</small><b id="total">...</b></div>
+    <div class="card"><small>Version</small><b id="version">...</b></div>
+  </div>
+
+  <form id="form">
+    <input id="name" placeholder="Student name" required>
+    <input id="course" placeholder="Course" required>
+    <button type="submit">Add student</button>
+  </form>
+
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Course</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    async function loadStats() {
+      const s = document.getElementById("status");
+      try {
+        const d = await (await fetch("/api/stats")).json();
+        s.textContent = d.status; s.className = "ok";
+        document.getElementById("uptime").textContent = d.uptime_seconds + "s";
+        document.getElementById("total").textContent = d.total_students;
+        document.getElementById("version").textContent = d.version;
+      } catch (e) {
+        s.textContent = "down"; s.className = "down";
+      }
+    }
+
+    async function loadStudents() {
+      const list = await (await fetch("/api/students")).json();
+      const tbody = document.getElementById("rows");
+      tbody.innerHTML = "";
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">No students yet. Add one above.</td></tr>';
+        return;
+      }
+      list.forEach(st => {
+        const tr = document.createElement("tr");
+        [st.id, st.name, st.course].forEach(v => {
+          const td = document.createElement("td");
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        const td = document.createElement("td");
+        const b = document.createElement("button");
+        b.textContent = "Delete"; b.className = "del";
+        b.onclick = async () => {
+          await fetch("/api/students/" + st.id, { method: "DELETE" });
+          refresh();
+        };
+        td.appendChild(b); tr.appendChild(td);
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await fetch("/api/students", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("name").value,
+          course: document.getElementById("course").value
+        })
+      });
+      e.target.reset();
+      refresh();
+    });
+
+    function refresh() { loadStudents(); loadStats(); }
+    refresh();
+    setInterval(loadStats, 3000);   // live monitoring refresh
+  </script>
+</body>
+</html>
